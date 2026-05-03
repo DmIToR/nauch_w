@@ -1,0 +1,201 @@
+{% extends 'regions/base.html' %}
+{% load l10n %}
+
+{% block title %}Карта мира — Цифровой индекс{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>Карта мира: Индекс цифрового развития</h1>
+    <p>Нажмите на страну, чтобы перейти к детальной информации.</p>
+</div>
+
+<div class="card" style="text-align:center; margin-bottom:24px;">
+    <h2 style="margin-bottom:12px;">Формула расчёта МИЦР</h2>
+    <div style="font-size:1.4rem; font-weight:600; background:#f1f5f9; padding:16px; border-radius:8px; display:inline-block;">
+        МИЦР = <span id="formulaW1">{{ w1|floatformat:2 }}</span> × ИЦИ + <span id="formulaW2">{{ w2|floatformat:2 }}</span> × ИИИ + <span id="formulaW3">{{ w3|floatformat:2 }}</span> × ИЦЭ
+    </div>
+    <p style="color:var(--muted); font-size:.875rem; margin-top:8px;">
+        ИЦИ — Индекс цифровой инфраструктуры, ИИИ — Индекс инноваций и человеческого капитала, ИЦЭ — Индекс цифровой экономики и общества.
+    </p>
+</div>
+
+<div class="grid grid-3" style="margin-bottom: 24px;">
+    <div class="card">
+        <h3>Выбранный год</h3>
+        <div style="margin-top:12px;">
+            <select id="yearSelect" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); width:100%;">
+                {% for y in years %}
+                <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="card">
+        <h3>Веса формулы</h3>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px; margin-top:12px;">
+            <span style="min-width:40px; font-size:.875rem;">ИЦИ</span>
+            <input type="range" id="wIci" min="0" max="1" step="0.05" value="{{ w1|unlocalize }}">
+            <input id="n1" type="number" min="0" max="1" step="0.05" value="{{ w1|unlocalize }}" style="width:70px">
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="min-width:40px; font-size:.875rem;">ИИИ</span>
+            <input type="range" id="wIii" min="0" max="1" step="0.05" value="{{ w2|unlocalize }}">
+            <input id="n2" type="number" min="0" max="1" step="0.05" value="{{ w2|unlocalize }}" style="width:70px">
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+            <span style="min-width:40px; font-size:.875rem;">ИЦЭ</span>
+            <input type="range" id="wIce" min="0" max="1" step="0.05" value="{{ w3|unlocalize }}">
+            <input id="n3" type="number" min="0" max="1" step="0.05" value="{{ w3|unlocalize }}" style="width:70px">
+        </div>
+        <button id="updateMapBtn" class="btn btn-sm" style="width:100%;">Обновить карту</button>
+    </div>
+    <div class="card">
+        <h3>Подсказка</h3>
+        <p style="color:var(--muted); font-size:.875rem; margin-top:12px;">
+            Серые страны на карте — страны, по которым недостаточно данных для расчёта индекса в выбранном году.
+        </p>
+    </div>
+</div>
+
+<div class="card">
+    <div id="mapContainer" style="height: 600px; max-width: 100%;"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+    document.addEventListener('DOMContentLoaded', function() {
+        const mapData = {{ map_data_json|safe }};
+        let currentCodeToId = {};
+        let rows = [];
+
+        function buildRows(data) {
+            rows = [];
+            const newCodeToId = {};
+            data.forEach(function(item) {
+                newCodeToId[item.code] = item.country_id;
+                rows.push([item.code, item.value, item.name + ': ' + item.value.toFixed(2)]);
+            });
+            return newCodeToId;
+        }
+        currentCodeToId = buildRows(mapData);
+
+        google.charts.load('current', {
+            'packages': ['geochart'],
+            'mapsApiKey': ''
+        });
+
+        let chart = null;
+        let dataTable = null;
+
+        // Кастомный tooltip для серых стран
+        var customTooltip = document.createElement('div');
+        customTooltip.style.position = 'fixed';
+        customTooltip.style.padding = '8px 12px';
+        customTooltip.style.background = '#1e293b';
+        customTooltip.style.color = '#fff';
+        customTooltip.style.borderRadius = '6px';
+        customTooltip.style.fontSize = '.875rem';
+        customTooltip.style.pointerEvents = 'none';
+        customTooltip.style.display = 'none';
+        customTooltip.style.zIndex = '10000';
+        customTooltip.style.whiteSpace = 'nowrap';
+        document.body.appendChild(customTooltip);
+
+        document.addEventListener('mousemove', function(e) {
+            if (customTooltip.style.display === 'block') {
+                customTooltip.style.left = (e.clientX + 12) + 'px';
+                customTooltip.style.top = (e.clientY + 12) + 'px';
+            }
+        });
+
+        function drawRegionsMap(codeToId) {
+            currentCodeToId = codeToId;
+            dataTable = new google.visualization.DataTable();
+            dataTable.addColumn('string', 'Код страны');
+            dataTable.addColumn('number', 'Индекс');
+            dataTable.addColumn({type: 'string', role: 'tooltip'});
+            dataTable.addRows(rows);
+
+            var options = {
+                colorAxis: {
+                    colors: ['#dc2626', '#f97316', '#facc15', '#84cc16', '#16a34a']
+                },
+                backgroundColor: '#f8fafc',
+                datalessRegionColor: '#e2e8f0',
+                defaultColor: '#e2e8f0',
+                tooltip: { isHtml: false },
+                legend: { textStyle: { color: '#64748b' } }
+            };
+
+            chart = new google.visualization.GeoChart(document.getElementById('mapContainer'));
+
+            google.visualization.events.addListener(chart, 'regionClick', function(event) {
+                var cid = currentCodeToId[event.region];
+                if (cid) {
+                    window.location.href = '/country/' + cid + '/';
+                }
+            });
+
+            google.visualization.events.addListener(chart, 'onmouseover', function(event) {
+                var region = event.region;
+                if (region && !currentCodeToId[region]) {
+                    customTooltip.textContent = 'Недостаточно данных';
+                    customTooltip.style.display = 'block';
+                } else {
+                    customTooltip.style.display = 'none';
+                }
+            });
+
+            google.visualization.events.addListener(chart, 'onmouseout', function(event) {
+                customTooltip.style.display = 'none';
+            });
+
+            chart.draw(dataTable, options);
+        }
+
+        google.charts.setOnLoadCallback(function() {
+            drawRegionsMap(currentCodeToId);
+        });
+
+        // Обновление карты через AJAX
+        function updateMap() {
+            var year = document.getElementById('yearSelect').value;
+            var w1 = document.getElementById('wIci').value;
+            var w2 = document.getElementById('wIii').value;
+            var w3 = document.getElementById('wIce').value;
+
+            document.getElementById('formulaW1').textContent = parseFloat(w1).toFixed(2);
+            document.getElementById('formulaW2').textContent = parseFloat(w2).toFixed(2);
+            document.getElementById('formulaW3').textContent = parseFloat(w3).toFixed(2);
+
+            var url = '/api/map-data/?year=' + encodeURIComponent(year)
+                + '&w_ici=' + encodeURIComponent(w1)
+                + '&w_iii=' + encodeURIComponent(w2)
+                + '&w_ice=' + encodeURIComponent(w3);
+
+            fetch(url)
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var newCodeToId = buildRows(data.map_data);
+                    drawRegionsMap(newCodeToId);
+                })
+                .catch(function(err) {
+                    console.error('Ошибка загрузки данных карты', err);
+                });
+        }
+
+        document.getElementById('updateMapBtn').addEventListener('click', updateMap);
+        document.getElementById('yearSelect').addEventListener('change', updateMap);
+
+        // Синхронизация range и number
+        ['wIci', 'wIii', 'wIce'].forEach(function(id, idx) {
+            var range = document.getElementById(id);
+            var num = document.getElementById('n' + (idx+1));
+            range.addEventListener('input', function() { num.value = this.value; });
+            num.addEventListener('input', function() { range.value = this.value; });
+        });
+    });
+</script>
+{% endblock %}

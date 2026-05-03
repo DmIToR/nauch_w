@@ -1,0 +1,318 @@
+{% extends 'regions/base.html' %}
+{% load l10n dict_extras %}
+
+{% block title %}{{ country.name }} — Цифровой индекс{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>{{ country.name }}</h1>
+    <p>Динамика итогового индекса цифрового развития по годам и прогноз на ближайшие 3 года.</p>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <h3 style="margin-bottom:12px;">Веса формулы</h3>
+    <form method="get" id="weightsForm">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="min-width:40px; font-size:.875rem;">ИЦИ</span>
+            <input type="range" name="w_ici" min="0" max="1" step="0.05" value="{{ w1|unlocalize }}" oninput="document.getElementById('n1').value=this.value">
+            <input id="n1" type="number" name="w_ici" min="0" max="1" step="0.05" value="{{ w1|unlocalize }}" style="width:70px" oninput="this.previousElementSibling.previousElementSibling.value=this.value">
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="min-width:40px; font-size:.875rem;">ИИИ</span>
+            <input type="range" name="w_iii" min="0" max="1" step="0.05" value="{{ w2|unlocalize }}" oninput="document.getElementById('n2').value=this.value">
+            <input id="n2" type="number" name="w_iii" min="0" max="1" step="0.05" value="{{ w2|unlocalize }}" style="width:70px" oninput="this.previousElementSibling.previousElementSibling.value=this.value">
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+            <span style="min-width:40px; font-size:.875rem;">ИЦЭ</span>
+            <input type="range" name="w_ice" min="0" max="1" step="0.05" value="{{ w3|unlocalize }}" oninput="document.getElementById('n3').value=this.value">
+            <input id="n3" type="number" name="w_ice" min="0" max="1" step="0.05" value="{{ w3|unlocalize }}" style="width:70px" oninput="this.previousElementSibling.previousElementSibling.value=this.value">
+        </div>
+        <button type="submit" class="btn btn-sm" style="width:100%;">Применить веса</button>
+    </form>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <div style="position: relative; height: 350px;">
+        <canvas id="indexChart"></canvas>
+    </div>
+</div>
+
+{% with latest=group_scores|last %}
+<div class="card" style="margin-bottom: 24px;">
+    <h2 style="margin-bottom:16px;">Структура индекса за {% if latest %}{{ latest.year }}{% else %}последний год{% endif %}</h2>
+    <div class="grid grid-3">
+        <div class="card" style="border-top:4px solid #2563eb;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin:0; color:#2563eb;"><span class="tooltip" data-tip="Индекс цифровой инфраструктуры">ИЦИ</span></h3>
+                <div style="font-size:1.6rem; font-weight:700;">{{ latest.groups.ИЦИ|default:"—" }}</div>
+            </div>
+            <div class="progress"><div class="bg-blue" style="width:{{ latest.groups.ИЦИ|default:0|unlocalize }}%"></div></div>
+            <details>
+                <summary>Составляющие ИЦИ</summary>
+                <ul class="subindex-list">
+                    {% for item in all_indicators_data %}{% if item.group == 'ИЦИ' %}
+                    <li>
+                        <span title="{{ item.name }}">{{ item.name|truncatechars:30 }}</span>
+                        <span class="metric">
+                            {% if item.missing %}
+                                <span style="color:var(--muted);">данный субиндекс отсутствует</span>
+                            {% else %}
+                                <strong>{{ item.value|smartformat }}</strong><span class="unit">{{ item.unit }}{{ item.note }}</span>
+                            {% endif %}
+                        </span>
+                    </li>
+                    {% endif %}{% endfor %}
+                </ul>
+            </details>
+        </div>
+        <div class="card" style="border-top:4px solid #059669;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin:0; color:#059669;"><span class="tooltip" data-tip="Индекс инноваций и интенсивности использования">ИИИ</span></h3>
+                <div style="font-size:1.6rem; font-weight:700;">{{ latest.groups.ИИИ|default:"—" }}</div>
+            </div>
+            <div class="progress"><div class="bg-green" style="width:{{ latest.groups.ИИИ|default:0|unlocalize }}%"></div></div>
+            <details>
+                <summary>Составляющие ИИИ</summary>
+                <ul class="subindex-list">
+                    {% for item in all_indicators_data %}{% if item.group == 'ИИИ' %}
+                    <li>
+                        <span title="{{ item.name }}">{{ item.name|truncatechars:30 }}</span>
+                        <span class="metric">
+                            {% if item.missing %}
+                                <span style="color:var(--muted);">данный субиндекс отсутствует</span>
+                            {% else %}
+                                <strong>{{ item.value|smartformat }}</strong><span class="unit">{{ item.unit }}{{ item.note }}</span>
+                            {% endif %}
+                        </span>
+                    </li>
+                    {% endif %}{% endfor %}
+                </ul>
+            </details>
+        </div>
+        <div class="card" style="border-top:4px solid #d97706;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="margin:0; color:#d97706;"><span class="tooltip" data-tip="Индекс цифровой экономики и общества">ИЦЭ</span></h3>
+                <div style="font-size:1.6rem; font-weight:700;">{{ latest.groups.ИЦЭ|default:"—" }}</div>
+            </div>
+            <div class="progress"><div class="bg-amber" style="width:{{ latest.groups.ИЦЭ|default:0|unlocalize }}%"></div></div>
+            <details>
+                <summary>Составляющие ИЦЭ</summary>
+                <ul class="subindex-list">
+                    {% for item in all_indicators_data %}{% if item.group == 'ИЦЭ' %}
+                    <li>
+                        <span title="{{ item.name }}">{{ item.name|truncatechars:30 }}</span>
+                        <span class="metric">
+                            {% if item.missing %}
+                                <span style="color:var(--muted);">данный субиндекс отсутствует</span>
+                            {% else %}
+                                <strong>{{ item.value|smartformat }}</strong><span class="unit">{{ item.unit }}{{ item.note }}</span>
+                            {% endif %}
+                        </span>
+                    </li>
+                    {% endif %}{% endfor %}
+                </ul>
+            </details>
+        </div>
+    </div>
+</div>
+{% endwith %}
+
+{% if recommendations %}
+<div class="card" style="margin-bottom: 24px;">
+    <h2 style="margin-bottom:12px;">Оценка ситуации и рекомендации по развитию информационного общества</h2>
+
+    <div style="margin-bottom:16px; padding:16px; background:#f0f9ff; border-radius:8px; border-left:4px solid #2563eb;">
+        <div style="font-size:1.1rem; font-weight:700; color:#1e40af; margin-bottom:6px;">{{ recommendations.level }}</div>
+        <p style="margin:0; color:#334155;">{{ recommendations.level_desc }}</p>
+    </div>
+
+    <div style="margin-bottom:16px; padding:16px; background:#f6f7f8; border-radius:8px;">
+        <div style="font-weight:600; color:#1e293b; margin-bottom:6px;">Динамика развития</div>
+        <p style="margin:0; color:#475756;">{{ recommendations.trend_desc }}</p>
+    </div>
+
+    <h3 style="margin:20px 0 12px;">Анализ по измерениям</h3>
+    <div class="grid grid-3" style="margin-bottom:16px;">
+        {% for g in recommendations.group_analysis %}
+        <div class="card" style="border-top:3px solid {% if g.name == 'ИЦИ' %}#2563eb{% elif g.name == 'ИИИ' %}#059669{% else %}#d97706{% endif %};">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong>{{ g.name }}</strong>
+                <span style="font-size:1.2rem; font-weight:700;">{{ g.value|default:"—" }}</span>
+            </div>
+            <div style="font-size:.8rem; font-weight:600; color:{% if g.status == 'критически низкий' %}#b91c1c{% elif g.status == 'средний' %}#c2410c{% elif g.status == 'хороший' %}#047857{% else %}#1e40af{% endif %}; margin-bottom:6px;">
+                {{ g.status }}
+            </div>
+            <p style="margin:0; font-size:.875rem; color:#475756;">{{ g.text }}</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="grid grid-2" style="margin-bottom: 24px;">
+    <div class="card">
+        <h2>Детализация по годам</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Год</th>
+                    <th>МИЦР</th>
+                    <th><span class="tooltip" data-tip="Индекс цифровой инфраструктуры">ИЦИ</span></th>
+                    <th><span class="tooltip" data-tip="Индекс инноваций и интенсивности использования">ИИИ</span></th>
+                    <th><span class="tooltip" data-tip="Индекс цифровой экономики и общества">ИЦЭ</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for gs in group_scores %}
+                <tr>
+                    <td>{{ gs.year }}</td>
+                    <td class="score">{{ gs.score|floatformat:2 }}</td>
+                    <td>{{ gs.groups.ИЦИ|default:"—" }}</td>
+                    <td>{{ gs.groups.ИИИ|default:"—" }}</td>
+                    <td>{{ gs.groups.ИЦЭ|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="text-align:center; color: var(--muted);">Нет данных</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Прогноз на 3 года вперёд</h2>
+        {% if forecast_index %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Год</th>
+                    <th>Прогноз МИЦР</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in forecast_index %}
+                <tr style="background:#f0f9ff;">
+                    <td>{{ f.year }}</td>
+                    <td class="score" style="color:#2563eb;">{{ f.value|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h3 style="margin-top:20px;">Прогноз по групповым индексам</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Группа</th>
+                    <th style="text-align:center;">+1 год</th>
+                    <th style="text-align:center;">+2 года</th>
+                    <th style="text-align:center;">+3 года</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for grp_name, values in forecast_groups.items %}
+                <tr>
+                    <td><strong>{{ grp_name }}</strong></td>
+                    {% for v in values %}
+                    <td style="text-align:center;">{{ v.value|floatformat:1 }}</td>
+                    {% endfor %}
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align:center; color:var(--muted);">Недостаточно данных для прогноза по группам</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <h3 style="margin-top:20px;">Прогноз по подиндексам</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Подиндекс</th>
+                    <th style="text-align:center;">+1 год</th>
+                    <th style="text-align:center;">+2 года</th>
+                    <th style="text-align:center;">+3 года</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, values in forecast_components.items %}
+                <tr>
+                    <td title="{{ name }}">{{ name|truncatechars:35 }}</td>
+                    {% for v in values %}
+                    <td style="text-align:center;">{{ v.value|floatformat:1 }}</td>
+                    {% endfor %}
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align:center; color:var(--muted);">Недостаточно данных</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="color:var(--muted);">Недостаточно исторических данных для построения прогноза.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('indexChart').getContext('2d');
+        const histYears = [{% for s in scores %}'{{ s.year }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+        const histVals = [{% for s in scores %}{{ s.dynamic_score|unlocalize }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+        const foreYears = [{% for f in forecast_index %}'{{ f.year }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+        const foreVals = [{% for f in forecast_index %}{{ f.value|unlocalize }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+
+        const labels = histYears.concat(foreYears);
+        const dataHist = histVals.concat(new Array(foreYears.length).fill(null));
+        const dataFore = new Array(histYears.length - 1).fill(null).concat([histVals[histVals.length - 1]]).concat(foreVals);
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Исторические данные',
+                        data: dataHist,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37,99,235,0.1)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        spanGaps: true,
+                    },
+                    {
+                        label: 'Прогноз',
+                        data: dataFore,
+                        borderColor: '#d97706',
+                        backgroundColor: 'rgba(217,119,6,0.05)',
+                        borderDash: [6, 4],
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        spanGaps: true,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 0, max: 100, title: { display: true, text: 'Индекс (0–100)' } },
+                    x: { title: { display: true, text: 'Год' } }
+                },
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ' + context.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

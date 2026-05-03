@@ -1,0 +1,174 @@
+{% extends 'regions/base.html' %}
+{% load l10n dict_extras %}
+
+{% block title %}Результат сравнения — Цифровой индекс{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>Сравнение стран за {{ selected_year|default:"—" }} год</h1>
+    <p>Параллельный анализ интегрального индекса и его компонентов.</p>
+</div>
+
+{% if error %}
+<div class="card" style="color:#b91c1c; background:#fef2f2;">
+    <strong>{{ error }}</strong>
+    <p><a href="{% url 'compare_select' %}">Вернуться к выбору стран</a></p>
+</div>
+{% else %}
+
+<div class="card" style="margin-bottom:24px;">
+    <form method="get" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+        <label><strong>Год:</strong></label>
+        <select name="year" onchange="this.form.submit()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border);">
+            {% for y in years %}
+            <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+        </select>
+        {% for c in countries %}
+        <input type="hidden" name="country_ids" value="{{ c.id }}">
+        {% endfor %}
+    </form>
+</div>
+
+<div class="card" style="overflow-x:auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Показатель</th>
+                {% for s in scores %}
+                <th style="text-align:center;">
+                    <a href="{% url 'country_detail' s.country.id %}">{{ s.country.name }}</a>
+                </th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            <tr style="background:#f0f9ff;">
+                <td><strong>Итоговый индекс МИЦР</strong></td>
+                {% for s in scores %}
+                <td style="text-align:center; font-size:1.2rem; font-weight:700; color:var(--primary);">{{ s.dynamic_score|floatformat:2 }}</td>
+                {% endfor %}
+            </tr>
+            <tr style="background:#f0f9ff;">
+                <td><strong>ИЦИ</strong> <span style="color:var(--muted); font-weight:400;">(инфраструктура)</span></td>
+                {% for s in scores %}
+                <td style="text-align:center; font-weight:700;">{{ s.group_avgs.ИЦИ|default:"—" }}</td>
+                {% endfor %}
+            </tr>
+            <tr style="background:#f0f9ff;">
+                <td><strong>ИИИ</strong> <span style="color:var(--muted); font-weight:400;">(инновации)</span></td>
+                {% for s in scores %}
+                <td style="text-align:center; font-weight:700;">{{ s.group_avgs.ИИИ|default:"—" }}</td>
+                {% endfor %}
+            </tr>
+            <tr style="background:#f0f9ff;">
+                <td><strong>ИЦЭ</strong> <span style="color:var(--muted); font-weight:400;">(экономика)</span></td>
+                {% for s in scores %}
+                <td style="text-align:center; font-weight:700;">{{ s.group_avgs.ИЦЭ|default:"—" }}</td>
+                {% endfor %}
+            </tr>
+            {% for row in raw_data %}
+            <tr>
+                <td>
+                    {{ row.indicator.name }}
+                    <div style="color:var(--muted); font-size:.8rem;">{{ row.unit|default:"" }}</div>
+                </td>
+                {% for v in row.values %}
+                <td style="text-align:center;">
+                    {% if v.value is not None %}
+                        {{ v.value|smartformat }}{{ v.note }}
+                    {% else %}
+                        <span style="color:var(--muted);">данных нет</span>
+                    {% endif %}
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card" style="margin-top:24px;">
+    <h2>Визуальное сравнение</h2>
+    <div style="position:relative; height:450px;">
+        <canvas id="compareChart"></canvas>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('compareChart').getContext('2d');
+        const palette = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#0891b2', '#65a30d'];
+        const rawDatasets = [
+            {% for s in scores %}
+            {
+                label: '{{ s.country.name|escapejs }}',
+                data: [{{ s.dynamic_score|unlocalize }}{% for ind in indicators %}, {% if s.components|dict_key:ind.name %}{{ s.components|dict_key:ind.name|unlocalize }}{% else %}null{% endif %}{% endfor %}],
+            },
+            {% endfor %}
+        ];
+        const datasets = rawDatasets.map(function(ds, i) {
+            const color = palette[i % palette.length];
+            ds.borderColor = color;
+            ds.backgroundColor = color.replace(')', ', 0.15)').replace('rgb', 'rgba');
+            ds.pointRadius = 5;
+            ds.fill = false;
+            ds.tension = 0.2;
+            return ds;
+        });
+
+        const rgbaPalette = [
+            'rgba(37, 99, 235, 0.2)',
+            'rgba(5, 150, 105, 0.2)',
+            'rgba(217, 119, 6, 0.2)',
+            'rgba(220, 38, 38, 0.2)',
+            'rgba(124, 58, 237, 0.2)',
+            'rgba(219, 39, 119, 0.2)',
+            'rgba(8, 145, 178, 0.2)',
+            'rgba(101, 163, 13, 0.2)',
+        ];
+        const borderPalette = [
+            '#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#db2777', '#0891b2', '#65a30d'
+        ];
+        datasets.forEach(function(ds, i) {
+            ds.borderColor = borderPalette[i % borderPalette.length];
+            ds.backgroundColor = rgbaPalette[i % rgbaPalette.length];
+        });
+
+        const fullLabels = ['МИЦР'{% for ind in indicators %}, '{{ ind.name|escapejs }}'{% endfor %}];
+        const labels = ['МИЦР'{% for ind in indicators %}, '{{ ind.name|truncatechars:25|escapejs }}'{% endfor %}];
+        new Chart(ctx, {
+            type: 'radar',
+            data: { labels: labels, datasets: datasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        suggestedMin: 0,
+                        suggestedMax: 100,
+                        ticks: { stepSize: 20 }
+                    }
+                },
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            title: function(context) {
+                                return fullLabels[context[0].dataIndex];
+                            },
+                            label: function(context) {
+                                return context.dataset.label + ': ' + (context.raw === null ? '—' : context.raw.toFixed(1));
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

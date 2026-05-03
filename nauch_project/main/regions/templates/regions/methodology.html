@@ -1,0 +1,127 @@
+{% extends 'regions/base.html' %}
+
+{% block title %}Методология — Цифровой индекс{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h1>Методология расчёта МИЦР</h1>
+    <p>
+        Международный индекс цифрового развития (МИЦР) — комплексная интегральная оценка,
+        объединяющая три ключевых измерения цифровой трансформации стран мира.
+    </p>
+</div>
+
+<div class="card" style="text-align:center; margin-bottom:24px;">
+    <h2 style="margin-bottom:12px;">Формула расчёта</h2>
+    <div style="font-size:1.4rem; font-weight:600; background:#f1f5f9; padding:16px; border-radius:8px; display:inline-block;">
+        МИЦР = 0,40 × ИЦИ + 0,35 × ИИИ + 0,25 × ИЦЭ
+    </div>
+    <p style="color:var(--muted); font-size:.875rem; margin-top:8px;">
+        Веса по умолчанию могут быть изменены пользователем на страницах «Рейтинг» и «Карта».
+    </p>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:24px;">
+    <div class="card" style="border-top:4px solid #2563eb;">
+        <h3 style="color:#2563eb;">ИЦИ — Индекс цифровой инфраструктуры</h3>
+        <p>Оценивает доступность, качество и распространённость базовых технологических сервисов — «цифрового фундамента» общества.</p>
+        <div style="font-size:2rem; font-weight:700; margin-top:12px;">0,40</div>
+        <div style="color:var(--muted); font-size:.875rem;">весовой коэффициент</div>
+    </div>
+    <div class="card" style="border-top:4px solid #059669;">
+        <h3 style="color:#059669;">ИИИ — Индекс инноваций и человеческого капитала</h3>
+        <p>Измеряет способность страны генерировать, внедрять и использовать передовые технологии, а также качество кадрового потенциала.</p>
+        <div style="font-size:2rem; font-weight:700; margin-top:12px;">0,35</div>
+        <div style="color:var(--muted); font-size:.875rem;">весовой коэффициент</div>
+    </div>
+    <div class="card" style="border-top:4px solid #d97706;">
+        <h3 style="color:#d97706;">ИЦЭ — Индекс цифровой экономики и общества</h3>
+        <p>Характеризует реальное использование цифровых технологий в экономике, госуправлении и повседневной жизни населения.</p>
+        <div style="font-size:2rem; font-weight:700; margin-top:12px;">0,25</div>
+        <div style="color:var(--muted); font-size:.875rem;">весовой коэффициент</div>
+    </div>
+</div>
+
+<div class="grid grid-2">
+    <div class="card">
+        <h2>1. Выбор подиндексов</h2>
+        <p>
+            Всего в расчёт включено <strong>{{ included|length }}</strong> показателей.
+        </p>
+    </div>
+    <div class="card">
+        <h2>2. Нормализация</h2>
+        <p>Для приведения разнородных показателей к единой шкале [0; 100]:</p>
+        <pre style="background:#f1f5f9; padding:12px; border-radius:8px; overflow:auto;">
+Норм_знач = (X − Xмин) / (Xмакс − Xмин) × 100
+        </pre>
+        <p style="margin-top:12px;">
+            Для <strong>стоимостных показателей</strong> (стоимость мобильного/широкополосного интернета),
+            где меньшее значение означает лучший результат, выполняется обратная нормализация:
+        </p>
+        <pre style="background:#f1f5f9; padding:12px; border-radius:8px; overflow:auto;">
+Норм_знач = 100 − Норм_знач
+        </pre>
+    </div>
+    <div class="card">
+        <h2>3. Агрегация</h2>
+        <p>Значение каждого из трёх главных индексов вычисляется как среднее арифметическое его нормализованных субиндексов.</p>
+        <pre style="background:#f1f5f9; padding:12px; border-radius:8px; overflow:auto;">
+Индекс = Σ(норм_знач_i) / N
+        </pre>
+        <p style="color:var(--muted); font-size:.875rem;">
+            Итоговый МИЦР — взвешенная сумма трёх компонентов с указанными весами.
+        </p>
+    </div>
+    <div class="card">
+        <h2>4. Прогнозирование</h2>
+        <p>Для оценки будущих траекторий цифрового развития применяется линейная регрессия по временным рядам исторических данных:</p>
+        <pre style="background:#f1f5f9; padding:12px; border-radius:8px; overflow:auto;">
+ŷ = β₀ + β₁ × год
+        </pre>
+        <p style="color:var(--muted); font-size:.875rem;">
+            На основе модели строится прогноз итогового индекса, каждого подиндекса и группового индекса
+            на 3 года вперёд.
+        </p>
+    </div>
+</div>
+
+<div class="card" style="margin-top:24px;">
+    <h2>5. Алгоритм прогноза</h2>
+    <p>
+        Прогнозирование реализовано методом <strong>линейной регрессии</strong>. Для каждой страны и каждого показателя
+        строится модель зависимости значения от года:
+    </p>
+    <pre style="background:#f1f5f9; padding:12px; border-radius:8px; overflow:auto;">
+y = β₀ + β₁ × x
+    </pre>
+    <p>
+        где <em>y</em> — нормализованное значение индекса или подиндекса,
+        <em>x</em> — год, а коэффициенты β₀ и β₁ оцениваются методом наименьших квадратов.
+    </p>
+    <p>
+        После построения модели рассчитываются предсказанные значения для следующих трёх лет
+        (x+1, x+2, x+3). Результат принудительно ограничивается диапазоном <strong>[0; 100]</strong>
+        и округляется до одного/двух знаков после запятой.
+    </p>
+</div>
+
+<div class="card" style="margin-top:24px;">
+    <h2>Состав индексов и субиндексы</h2>
+    {% for group_name, inds in group_indicators.items %}
+    <div style="margin-bottom:24px;">
+        <h3 style="color:{% if group_name == 'ИЦИ' %}#2563eb{% elif group_name == 'ИИИ' %}#059669{% else %}#d97706{% endif %};">
+            {{ group_name }}
+        </h3>
+        <ul class="list">
+            {% for ind in inds %}
+            <li>
+                <strong>{{ ind.name }}</strong>
+                <span style="color:var(--muted); font-size:.875rem; margin-left:8px;">{{ ind.unit|default:"" }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

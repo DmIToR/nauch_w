@@ -1,0 +1,118 @@
+{% extends 'regions/base.html' %}
+{% load l10n %}
+
+{% block content %}
+
+<div class="card" style="text-align:center; margin-bottom:24px;">
+    <h2 style="margin-bottom:12px;">Формула расчёта МИЦР</h2>
+    <div style="font-size:1.4rem; font-weight:600; background:#f1f5f9; padding:16px; border-radius:8px; display:inline-block;">
+        МИЦР = {{ w1|floatformat:2 }} × ИЦИ + {{ w2|floatformat:2 }} × ИИИ + {{ w3|floatformat:2 }} × ИЦЭ
+    </div>
+    <p style="color:var(--muted); font-size:.875rem; margin-top:8px;">
+        ИЦИ — Индекс цифровой инфраструктуры, ИИИ — Индекс инноваций и человеческого капитала, ИЦЭ — Индекс цифровой экономики и общества.
+    </p>
+</div>
+
+<div class="grid grid-3" style="margin-bottom: 24px;">
+    <div class="card">
+        <h3>Выбранный год</h3>
+        <form method="get" id="yearForm" style="margin-top:12px;">
+            <select name="year" onchange="this.form.submit()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border); width:100%;">
+                {% for y in years %}
+                <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+            {% if request.GET.w_ici or request.GET.w_iii or request.GET.w_ice %}
+            <input type="hidden" name="w_ici" value="{{ w1|unlocalize }}">
+            <input type="hidden" name="w_iii" value="{{ w2|unlocalize }}">
+            <input type="hidden" name="w_ice" value="{{ w3|unlocalize }}">
+            {% endif %}
+        </form>
+    </div>
+    <div class="card">
+        <h3>Включённых подиндексов</h3>
+        <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">{{ indicator_count }}</div>
+        <p style="margin: 4px 0 0; color: var(--muted); font-size: .875rem;">
+            Всего {{ indicator_count }} показателей
+        </p>
+    </div>
+    <div class="card">
+        <h3>Веса формулы</h3>
+        <form method="get" id="weightsForm">
+            <input type="hidden" name="year" value="{{ selected_year }}">
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+                <span style="min-width:40px; font-size:.875rem;">ИЦИ</span>
+                <input type="range" name="w_ici" min="0" max="1" step="0.05" value="{{ w1|unlocalize }}" oninput="document.getElementById('n1').value=this.value">
+                <input id="n1" type="number" name="w_ici" min="0" max="1" step="0.05" value="{{ w1|unlocalize }}" style="width:70px" oninput="this.previousElementSibling.previousElementSibling.value=this.value">
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+                <span style="min-width:40px; font-size:.875rem;">ИИИ</span>
+                <input type="range" name="w_iii" min="0" max="1" step="0.05" value="{{ w2|unlocalize }}" oninput="document.getElementById('n2').value=this.value">
+                <input id="n2" type="number" name="w_iii" min="0" max="1" step="0.05" value="{{ w2|unlocalize }}" style="width:70px" oninput="this.previousElementSibling.previousElementSibling.value=this.value">
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+                <span style="min-width:40px; font-size:.875rem;">ИЦЭ</span>
+                <input type="range" name="w_ice" min="0" max="1" step="0.05" value="{{ w3|unlocalize }}" oninput="document.getElementById('n3').value=this.value">
+                <input id="n3" type="number" name="w_ice" min="0" max="1" step="0.05" value="{{ w3|unlocalize }}" style="width:70px" oninput="this.previousElementSibling.previousElementSibling.value=this.value">
+            </div>
+            <button type="submit" class="btn btn-sm" style="width:100%;">Применить веса</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="controls">
+        <form method="get" style="display:flex; gap:12px; flex-wrap:wrap; flex:1;">
+            <input type="hidden" name="year" value="{{ selected_year }}">
+            <input type="text" name="search" value="{{ request.GET.search|default:'' }}" placeholder="Поиск страны..." style="min-width:200px;">
+            <select name="sort" onchange="this.form.submit()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border);">
+                <option value="score" {% if request.GET.sort == 'score' or not request.GET.sort %}selected{% endif %}>По рейтингу</option>
+                <option value="name" {% if request.GET.sort == 'name' %}selected{% endif %}>По алфавиту</option>
+            </select>
+            <select name="order" onchange="this.form.submit()" style="padding:8px 12px; border-radius:8px; border:1px solid var(--border);">
+                <option value="desc" {% if request.GET.order == 'desc' or not request.GET.order %}selected{% endif %}>По убыванию</option>
+                <option value="asc" {% if request.GET.order == 'asc' %}selected{% endif %}>По возрастанию</option>
+            </select>
+            {% if request.GET.w_ici or request.GET.w_iii or request.GET.w_ice %}
+            <input type="hidden" name="w_ici" value="{{ w1|unlocalize }}">
+            <input type="hidden" name="w_iii" value="{{ w2|unlocalize }}">
+            <input type="hidden" name="w_ice" value="{{ w3|unlocalize }}">
+            {% endif %}
+        </form>
+    </div>
+
+    <h2 style="margin-bottom:16px;">
+        {% if request.GET.sort == 'name' %}
+            Список стран
+        {% else %}
+            Топ стран по индексу ({{ selected_year|default:"—" }})
+        {% endif %}
+    </h2>
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Страна</th>
+                <th>МИЦР</th>
+                <th><span class="tooltip" data-tip="Индекс цифровой инфраструктуры">ИЦИ</span></th>
+                <th><span class="tooltip" data-tip="Индекс инноваций и интенсивности использования">ИИИ</span></th>
+                <th><span class="tooltip" data-tip="Индекс цифровой экономики и общества">ИЦЭ</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in scores %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td><a href="{% url 'country_detail' s.country.id %}">{{ s.country.name }}</a></td>
+                <td class="score">{{ s.dynamic_score|floatformat:2 }}</td>
+                <td>{{ s.group_avgs.ИЦИ|default:"0.01" }}</td>
+                <td>{{ s.group_avgs.ИИИ|default:"0.01" }}</td>
+                <td>{{ s.group_avgs.ИЦЭ|default:"0.01" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align:center; color: var(--muted);">Страны не найдены</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

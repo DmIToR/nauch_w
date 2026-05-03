@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Индекс цифрового развития{% endblock %}</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.5;
+        }
+        header {
+            background: var(--card); border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; z-index: 10;
+        }
+        .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+        nav { display: flex; gap: 20px; align-items: center; padding: 16px 24px; flex-wrap: wrap; }
+        nav a { text-decoration: none; color: var(--text); font-weight: 600; }
+        nav a:hover { color: var(--primary); }
+        .brand { font-size: 1.25rem; color: var(--primary); }
+        h1, h2, h3 { margin: 0 0 12px; }
+        .card {
+            background: var(--card); border-radius: 12px; padding: 20px;
+            box-shadow: 0 1px 2px rgba(0,0,0,.04); border: 1px solid var(--border);
+        }
+        .grid { display: grid; gap: 16px; }
+        .grid-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+        .grid-3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+        @media (max-width: 900px) { .grid-3 { grid-template-columns: 1fr; } }
+        @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
+        th { color: var(--muted); font-weight: 600; font-size: .875rem; }
+        tr:hover td { background: #f1f5f9; }
+        a { color: var(--primary); }
+        .badge {
+            display: inline-block; padding: 4px 10px; border-radius: 999px;
+            font-size: .75rem; font-weight: 600; margin: 2px 2px 2px 0;
+        }
+        .badge-success { background: #dcfce7; color: #15803d; }
+        .badge-muted { background: #f1f5f9; color: var(--muted); }
+        .score { font-weight: 700; font-size: 1.1rem; }
+        .hero { padding: 40px 0 20px; }
+        .hero p { color: var(--muted); max-width: 720px; }
+        .list { list-style: none; padding: 0; margin: 0; }
+        .list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+        .list li:last-child { border-bottom: none; }
+        footer { text-align: center; padding: 40px 0; color: var(--muted); font-size: .875rem; }
+
+        /* progress bars */
+        .progress { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+        .progress > div { height: 100%; border-radius: 4px; }
+        .bg-blue { background: #2563eb; }
+        .bg-green { background: #059669; }
+        .bg-amber { background: #d97706; }
+
+        /* details/summary */
+        details { margin-top: 12px; }
+        summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: .9rem; }
+        details[open] summary { margin-bottom: 8px; }
+        .subindex-list { list-style: none; padding: 0; margin: 0; font-size: .875rem; }
+        .subindex-list li { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+        .subindex-list li:last-child { border-bottom: none; }
+        .subindex-list li > span:first-child { flex: 1 1 60%; min-width: 120px; }
+        .subindex-list li > .metric { display: inline-flex; align-items: baseline; gap: 4px; flex-wrap: wrap; text-align: right; justify-content: flex-end; flex: 1 1 30%; min-width: 80px; }
+        .subindex-list li > .metric strong { font-weight: 700; color: var(--text); word-break: break-all; }
+        .subindex-list li > .metric .unit { font-size: .75rem; color: var(--muted); font-weight: 400; white-space: normal; }
+
+        /* forms */
+        .form-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .form-row label { font-weight: 600; min-width: 120px; }
+        input[type="text"], input[type="number"] {
+            padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;
+        }
+        input[type="range"] { flex: 1; min-width: 150px; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; border: none;
+            background: var(--primary); color: #fff; text-decoration: none;
+        }
+        .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        .btn-sm { padding: 6px 12px; font-size: .875rem; }
+        .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+
+        /* letter group */
+        .letter-group { margin-bottom: 16px; }
+        .letter-title { font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+
+        /* tooltip */
+        .tooltip { position: relative; cursor: help; border-bottom: 1px dashed var(--muted); }
+        .tooltip::after {
+            content: attr(data-tip);
+            position: absolute;
+            bottom: 120%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: .75rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s;
+            z-index: 20;
+        }
+        .tooltip:hover::after { opacity: 1; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header>
+        <nav>
+            <a href="{% url 'index' %}" class="brand">📊 Цифровой индекс</a>
+            <a href="{% url 'index' %}">Рейтинг</a>
+            <a href="{% url 'map' %}">Карта</a>
+            <a href="{% url 'compare_select' %}">Сравнение</a>
+            <a href="{% url 'methodology' %}">Методология</a>
+            <a href="{% url 'about' %}">О проекте</a>
+        </nav>
+    </header>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="container">
+        © Куралев Дмитрий, ТУСУР
+    </footer>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
